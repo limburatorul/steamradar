@@ -3,6 +3,12 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/),
 versionarea e [SemVer](https://semver.org/lang/ro/).
 
+## [0.9.2] — 2026-11-01
+
+### Adăugat
+
+- **Buy me a pizza** în Settings: opțional, merge spre semnarea codului și o pagină pe Steam.
+
 ## [0.9.1] — 2026-10-25
 
 ### Schimbat
