@@ -31,7 +31,8 @@ const PICTURES: Record<string, string> = {
   '0.9': new URL('../assets/whats-new/0.9.webp', import.meta.url).href,
   m08: new URL('../assets/whats-new/m08.webp', import.meta.url).href,
   m09: new URL('../assets/whats-new/m09.webp', import.meta.url).href,
-  m10: new URL('../assets/whats-new/m10.webp', import.meta.url).href
+  m10: new URL('../assets/whats-new/m10.webp', import.meta.url).href,
+  m11: new URL('../assets/whats-new/m11.webp', import.meta.url).href
 }
 
 const picture = (r: Release): string => PICTURES[r.minor] ?? PICTURES[`m${r.entries[0].date.slice(5, 7)}`]

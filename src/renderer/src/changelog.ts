@@ -11,6 +11,13 @@ export interface ChangelogEntry {
 // every version bump; a new x.y.0 also gets a title for its banner. test/changelog.test.ts checks it.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.3',
+    date: '2026-11-03',
+    changes: [
+      'Buy me a pizza has moved out of Settings to the sidebar, right under Scan now, so it’s there on every page. It’s red now and pulses gently every 10 seconds, and it stays optional: SteamRadar is free and stays free.'
+    ]
+  },
+  {
     version: '0.9.2',
     date: '2026-11-01',
     changes: [

@@ -3,6 +3,12 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/),
 versionarea e [SemVer](https://semver.org/lang/ro/).
 
+## [0.9.3] — 2026-11-03
+
+### Schimbat
+
+- **Buy me a pizza** s-a mutat din Settings în bara laterală, chiar sub Scan now, ca să fie la vedere pe orice pagină. E roșu acum și pulsează ușor la fiecare 10 secunde; rămâne opțional.
+
 ## [0.9.2] — 2026-11-01
 
 ### Adăugat
