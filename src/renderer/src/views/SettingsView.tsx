@@ -409,12 +409,6 @@ export default function SettingsView({ config, onChange, onWhatsNew }: Props): R
                 {checking ? 'Checking…' : 'Check for updates'}
               </button>
               <button onClick={onWhatsNew}>What’s new</button>
-              <button
-                title="Optional. It goes toward code signing and a Steam listing."
-                onClick={() => void window.api.openExternal('https://buymeacoffee.com/protagonistlabs')}
-              >
-                🍕 Buy me a pizza
-              </button>
               <span className="note" title={update?.error}>
                 {update
                   ? update.available

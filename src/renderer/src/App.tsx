@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppConfig, Deal, ScanStatus, StatsSummary, Store, Tier, WatchItem } from '@shared/types'
 import { STORE_LABEL, STORES } from '@shared/types'
 import DashboardView from './views/DashboardView'
@@ -46,6 +46,31 @@ export default function App(): React.JSX.Element {
   useEffect(() => {
     void window.api.shelfAppids().then((ids) => setShelf(new Set(ids)))
   }, [page, refreshKey])
+
+  // butonul de pizza pulseaza la 3 s dupa prima aparitie a ferestrei, apoi la 10 s;
+  // niciodata cu fereastra ascunsa in tray sau minimizata, sau cu mouse-ul pe el
+  const pizza = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    const nudge = (): void => {
+      const b = pizza.current
+      if (b && document.visibilityState === 'visible' && !b.matches(':hover')) b.classList.add('nudge')
+    }
+    let first = 0
+    let every = 0
+    const start = (): void => {
+      first = window.setTimeout(() => {
+        nudge()
+        every = window.setInterval(nudge, 10_000)
+      }, 3000)
+    }
+    if (document.visibilityState === 'visible') start()
+    else document.addEventListener('visibilitychange', start, { once: true })
+    return () => {
+      document.removeEventListener('visibilitychange', start)
+      window.clearTimeout(first)
+      window.clearInterval(every)
+    }
+  }, [])
 
   const reloadStats = useCallback(() => void window.api.deals.stats().then(setStats), [])
 
@@ -239,6 +264,16 @@ export default function App(): React.JSX.Element {
               Scan now
             </button>
           )}
+          <button
+            ref={pizza}
+            className="pizza"
+            aria-label="Buy me a pizza"
+            title="Optional. It goes toward code signing and a Steam listing."
+            onClick={() => void window.api.openExternal('https://buymeacoffee.com/protagonistlabs')}
+            onAnimationEnd={(e) => e.currentTarget.classList.remove('nudge')}
+          >
+            🍕 Buy me a pizza
+          </button>
         </div>
       </aside>
 
