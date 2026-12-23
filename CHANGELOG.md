@@ -3,6 +3,12 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/),
 versionarea e [SemVer](https://semver.org/lang/ro/).
 
+## [0.9.4] — 2026-12-23
+
+### Schimbat
+
+- **SteamRadar e semnat digital.** Windows arată acum numele dezvoltatorului, Bogdan Tucu, în loc de „Unknown publisher”. Mesajul albastru „Windows protected your PC” mai poate apărea o vreme, până când certificatul, care e nou, câștigă încredere: alege **More info**, apoi **Run anyway**.
+
 ## [0.9.3] — 2026-11-03
 
 ### Schimbat

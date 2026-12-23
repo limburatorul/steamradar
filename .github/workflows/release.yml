@@ -20,7 +20,22 @@ jobs:
         shell: bash
         run: |
           [ "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != package.json version"; exit 1; }
-      - run: npm run dist
+      # The code-signing key stays with its owner, so this runner can't sign. The installer is built and signed on the
+      # studio PC (npm run dist) and waits in a draft release, made before the tag is pushed:
+      #   gh release create vX.Y.Z --draft --title "..." release/SteamRadar-X.Y.Z-setup.exe release/SteamRadar-X.Y.Z-portabil.exe
+      - name: Take the signed installer from the draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download $env:GITHUB_REF_NAME --repo $env:GITHUB_REPOSITORY --pattern "*.exe" --dir release
+          if ($LASTEXITCODE) { throw "no draft release with a signed installer for $env:GITHUB_REF_NAME" }
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          foreach ($exe in Get-ChildItem release/*.exe) {
+            $s = Get-AuthenticodeSignature $exe.FullName
+            if ($s.Status -ne 'Valid' -or $s.SignerCertificate.Subject -notlike 'CN=Bogdan Tucu,*') { throw "$($exe.Name) is not signed: $($s.Status)" }
+            if ($exe.Name -notlike "*$version*") { throw "$($exe.Name) is not version $version" }
+          }
       - name: Publish release
         shell: bash
         env:
@@ -28,4 +43,4 @@ jobs:
         run: |
           v="${GITHUB_REF_NAME#v}"
           awk -v v="$v" 'index($0, "## [" v "]") == 1 {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > notes.md
-          gh release create "$GITHUB_REF_NAME" "release/SteamRadar-$v-setup.exe" "release/SteamRadar-$v-portabil.exe" --title "SteamRadar $v" --notes-file notes.md --latest
+          gh release edit "$GITHUB_REF_NAME" --draft=false --title "SteamRadar $v" --notes-file notes.md --latest

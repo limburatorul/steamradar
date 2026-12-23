@@ -1,6 +1,6 @@
 {
   "name": "steamradar",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "description": "SteamRadar",
   "main": "out/main/index.js",
   "author": "Protagonist Labs",
@@ -40,6 +40,10 @@
       "out/**/*"
     ],
     "win": {
+      "signtoolOptions": {
+        "sign": "./scripts/sign.cjs",
+        "signingHashAlgorithms": ["sha256"]
+      },
       "target": [
         "nsis",
         "portable"
