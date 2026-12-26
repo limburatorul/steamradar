@@ -3,6 +3,15 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/),
 versionarea e [SemVer](https://semver.org/lang/ro/).
 
+## [0.9.5] — 2026-12-24
+
+### Schimbat
+
+- **Actualizarea se descarcă singură** și așteaptă într-o bară mică jos în lateral („Install and restart” sau „Later”), cu „Install version” în tray. Actualizarea nu mai apare niciodată într-o fereastră peste ce lucrezi.
+- **Notificările au înfățișarea aplicației** în locul celor de la Windows, se pot trage de titlu și așteaptă cât rulează un joc pe tot ecranul. Întrebarea de la ștergerea istoricului e tot a aplicației.
+- După o actualizare, aplicația repornește cu drepturile obișnuite, prin Explorer.
+- **Toate fișierele instalate sunt semnate digital**, nu doar aplicația și instalerul.
+
 ## [0.9.4] — 2026-12-23
 
 ### Schimbat

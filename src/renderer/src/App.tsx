@@ -275,10 +275,11 @@ export default function App(): React.JSX.Element {
             🍕 Buy me a pizza
           </button>
         </div>
+
+        <UpdateBanner />
       </aside>
 
       <main className="main">
-        <UpdateBanner />
         {page === 'radar' && (
           <DashboardView
             watched={watched}

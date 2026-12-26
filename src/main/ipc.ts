@@ -4,11 +4,9 @@ import type {
   DealEvent,
   StatsSummary,
   StoreStats,
-  UpdateInfo,
   WatchItem
 } from '../shared/types'
-import { checkForUpdate, downloadAndRestart, scheduleUpdateChecks } from './updater'
-import { notificationIdentity } from './shortcut'
+import { checkForUpdate, fetchUpdate, scheduleUpdateChecks } from './updater'
 import { clearHistory, getManySeries, getSeries, trackedKeys } from './history'
 import { applyQuery, type DealQuery, type DealQueryResult } from '../shared/query'
 import { dataRoot, loadConfig, saveConfig } from './config'
@@ -146,14 +144,12 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   ipcMain.handle('scan:free', () => scanFree())
   ipcMain.handle('scan:cancel', () => cancelScan())
 
-  ipcMain.handle('update:check', () => checkForUpdate())
-  ipcMain.handle('update:download', (_e, info: UpdateInfo) =>
-    downloadAndRestart(info, (p) => {
-      const win = getWindow()
-      if (win && !win.isDestroyed()) win.webContents.send('update:progress', p)
-    })
-  )
-  ipcMain.handle('update:identity', () => notificationIdentity())
+  // cerut din Settings: descarcarea isi arata procentul in bara din lateral
+  ipcMain.handle('update:check', async () => {
+    const info = await checkForUpdate()
+    if (info.available) void fetchUpdate(true)
+    return info
+  })
 
   ipcMain.handle('history:get', (_e, key: string) => getSeries(key))
   ipcMain.handle('history:many', (_e, keys: string[]) => getManySeries(keys))

@@ -15,9 +15,12 @@ import { beginQuit, createTray, destroyTray, isQuitting, refreshTray } from './t
 import {
   announceUpdate,
   cleanupOldExecutables,
-  onUpdateAvailable,
+  installUpdate,
+  later,
+  onUpdateChange,
   scheduleUpdateChecks,
-  stopUpdateChecks
+  stopUpdateChecks,
+  updateState
 } from './updater'
 
 let mainWindow: BrowserWindow | null = null
@@ -131,6 +134,9 @@ function openWhatsNew(): void {
   mainWindow?.webContents.send('whatsnew:open')
 }
 
+ipcMain.handle('update:state', () => updateState())
+ipcMain.handle('update:install', () => installUpdate())
+ipcMain.handle('update:later', () => later())
 ipcMain.handle('whatsnew:pending', () => whatsNewPending)
 ipcMain.handle('whatsnew:seen', () => markWhatsNewSeen())
 
@@ -147,8 +153,14 @@ app.whenReady().then(async () => {
   })
 
   setWindowOpener(showWindow)
-  onUpdateAvailable((info) => {
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('update:available', info)
+  let shownVersion = ''
+  onUpdateChange((state) => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('update:changed', state)
+    const version = state.ready ? (state.version ?? '') : ''
+    if (version !== shownVersion) {
+      shownVersion = version
+      void refreshTray(showWindow, openWhatsNew)
+    }
   })
   registerIpc(() => mainWindow)
   createTray(showWindow, openWhatsNew)

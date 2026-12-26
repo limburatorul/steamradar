@@ -1,9 +1,10 @@
-import { Notification, shell } from 'electron'
+import { shell } from 'electron'
+import { notice } from './notice'
 import type { AppConfig, Deal, DealEvent, EpicFreeGame, Tier } from '../shared/types'
 import { STORE_LABEL } from '../shared/types'
 
 /**
- * Notificarile Windows.
+ * Notificarile despre oferte, in cartonasele aplicatiei (notice.ts).
  *
  * Windows nu afiseaza o coada nesfarsita de toast-uri: cand vin multe deodata,
  * le arunca pe cele din spate. Iar sub 5 intra cateva zeci de jocuri intr-o
@@ -32,11 +33,19 @@ export function setWindowOpener(fn: () => void): void {
   showWindow = fn
 }
 
+let cards = 0
+
 function toast(opts: { title: string; body: string; silent: boolean; onClick: () => void }): void {
-  if (!Notification.isSupported()) return
-  const n = new Notification({ title: opts.title, body: opts.body, silent: opts.silent })
-  n.on('click', opts.onClick)
-  n.show()
+  notice({
+    key: `deal-${++cards}`,
+    title: opts.title,
+    body: opts.body,
+    quiet: opts.silent,
+    buttons: [{ label: 'Open', run: opts.onClick }],
+    open: opts.onClick,
+    // Alert history keeps every one of them, so the card can leave.
+    life: 20_000
+  })
 }
 
 function nameList(events: DealEvent[], limit: number): string {

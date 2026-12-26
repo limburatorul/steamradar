@@ -2,6 +2,7 @@
    sticla, ca cele doua aplicatii sa arate ca facute de aceeasi mana. */
 
 :root {
+  color-scheme: dark;
   --bg-0: #101012;
   --bg-1: #17181b;
   --bg-2: #1e2024;
@@ -250,8 +251,7 @@ input[type='checkbox'] {
 /* Granulatia, pe suprafetele destul de mari cat sa se citeasca. Copiii sunt
    ridicati un strat, ca textura sa ramana in spatele continutului. */
 .sidebar::after,
-.toolbar::after,
-.update-banner::after {
+.toolbar::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -261,8 +261,7 @@ input[type='checkbox'] {
 }
 
 .sidebar > *,
-.toolbar > *,
-.update-banner > * {
+.toolbar > * {
   position: relative;
   z-index: 1;
 }
@@ -852,16 +851,41 @@ button.pizza.nudge {
   padding: 18px 0 4px;
 }
 
-.update-banner {
-  position: relative;
+.update-bar {
+  margin: 0 10px 10px;
+  padding: 10px;
+  flex: none;
+  display: grid;
+  gap: 6px;
+  background: rgba(var(--accent-rgb), 0.16);
+  border: 1px solid var(--accent-dim);
+  border-radius: var(--radius);
+  font-size: 12px;
+}
+
+.update-bar.folded {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.update-title {
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.update-note {
+  color: var(--text-1);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.update-actions {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 20px;
-  background: rgba(var(--accent-rgb), 0.2);
-  backdrop-filter: blur(calc(var(--surface-blur) * var(--glass-blur-scale)))
-    saturate(var(--glass-saturate));
-  border-bottom: 1px solid var(--accent-dim);
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 /* ------------------------------------------------------- fereastra jocului */
@@ -1160,4 +1184,96 @@ button.pizza.nudge {
 .whats-new-actions {
   justify-content: flex-end;
   padding-top: 12px;
+}
+
+/* ------------------------------------------- intrebarile si cartonasele aplicatiei */
+
+dialog.confirm {
+  width: min(420px, 92vw);
+  padding: 18px;
+  color: var(--text-0);
+  background: var(--bg-1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+dialog.confirm::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+dialog.confirm h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+dialog.confirm p {
+  margin: 0 0 16px;
+  color: var(--text-1);
+}
+
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+body.notice-page {
+  height: auto;
+  overflow: hidden;
+  background: var(--bg-2);
+}
+
+.notice-card {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+}
+
+.notice-card header {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  /* de titlu se trage */
+  -webkit-app-region: drag;
+}
+
+.notice-card header img {
+  width: 20px;
+  height: 20px;
+}
+
+.notice-card h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.notice-card #close {
+  -webkit-app-region: no-drag;
+  margin: -4px -8px 0 0;
+  padding: 3px 8px;
+}
+
+.notice-card p {
+  margin: 8px 0 0;
+  color: var(--text-1);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.notice-card footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.row button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.update-note.whole {
+  -webkit-line-clamp: unset;
 }

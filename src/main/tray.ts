@@ -4,6 +4,7 @@ import { isScanning, scanFree, scanFull } from './scanner'
 import { tierOf } from './diff'
 import { getCatalog, getEpicLive } from './store'
 import { loadConfig } from './config'
+import { installUpdate, updateState } from './updater'
 
 /**
  * Aplicatia isi are rostul cand ruleaza in fundal, deci traieste in tray:
@@ -54,6 +55,7 @@ export async function refreshTray(showWindow: () => void, openWhatsNew: () => vo
       : 'SteamRadar — no scan yet'
   )
 
+  const update = updateState()
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: 'Open SteamRadar', click: showWindow },
@@ -74,6 +76,7 @@ export async function refreshTray(showWindow: () => void, openWhatsNew: () => vo
       { label: `${under10} under ${cfg.thresholdHigh}`, enabled: false },
       { type: 'separator' },
       { label: 'What’s new', click: openWhatsNew },
+      ...(update.ready ? [{ label: `Install version ${update.version}`, click: () => void installUpdate() }] : []),
       { type: 'separator' },
       {
         label: 'Quit',

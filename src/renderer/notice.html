@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'" />
+    <title>SteamRadar</title>
+  </head>
+  <body class="notice-page">
+    <!-- role="alert": a screen reader says it although the window never takes the focus. -->
+    <div id="card" class="notice-card" role="alert">
+      <header>
+        <img id="icon" alt="" />
+        <h1 id="title"></h1>
+        <button id="close" class="ghost" aria-label="Dismiss">✕</button>
+      </header>
+      <p id="body"></p>
+      <footer id="buttons"></footer>
+    </div>
+    <script type="module" src="/src/notice.ts"></script>
+  </body>
+</html>

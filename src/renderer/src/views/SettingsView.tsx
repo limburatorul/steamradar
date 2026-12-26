@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { AppConfig, UpdateInfo } from '@shared/types'
+import ConfirmDialog from '../components/ConfirmDialog'
+import { useUpdate } from '../components/UpdateBanner'
 
 /** Codul de tara decide moneda in care raspunde Steam, nu limba. */
 const COUNTRIES: Array<[string, string]> = [
@@ -36,7 +38,8 @@ interface Props {
 export default function SettingsView({ config, onChange, onWhatsNew }: Props): React.JSX.Element {
   const [folder, setFolder] = useState('')
   const [version, setVersion] = useState('')
-  const [identity, setIdentity] = useState<{ ok: boolean; reason: string } | null>(null)
+  const [asking, setAsking] = useState(false)
+  const waiting = useUpdate()
   const [update, setUpdate] = useState<UpdateInfo | null>(null)
   const [checking, setChecking] = useState(false)
   const [sisters, setSisters] = useState<{ installed: string[]; bought: boolean } | null>(null)
@@ -45,7 +48,6 @@ export default function SettingsView({ config, onChange, onWhatsNew }: Props): R
     void window.api.sisters().then(setSisters)
     void window.api.config.dataFolder().then(setFolder)
     void window.api.version().then(setVersion)
-    void window.api.update.identity().then(setIdentity)
   }, [])
 
   // o singura linie de reducere, doar cu aplicatiile platite care lipsesc, cel mult 4
@@ -130,10 +132,9 @@ export default function SettingsView({ config, onChange, onWhatsNew }: Props): R
           <div className="card">
             <h2>Notifications</h2>
             <p className="hint">
-              Windows does not queue toasts forever — when many arrive at once it drops the ones
-              behind. A single scan can push dozens of games under 5, and hundreds during a big
-              sale. So grouped mode sends one toast per threshold, with the count and the first
-              names. Games that went free always get their own toast either way.
+              A big sale can bring hundreds of games at once, so grouped mode sends one notice per
+              threshold, with the count and the first names. Games that went free always get their own
+              notice either way.
             </p>
             <div className="row">
               <label className="k">Alert me about</label>
@@ -173,7 +174,7 @@ export default function SettingsView({ config, onChange, onWhatsNew }: Props): R
               />
               <span className="note">
                 GOG discounts go through the same thresholds as Steam; this only decides whether
-                they also raise a toast.
+                they also raise a notice.
               </span>
             </div>
             <div className="row">
@@ -232,16 +233,6 @@ export default function SettingsView({ config, onChange, onWhatsNew }: Props): R
                 checked={config.notifySound}
                 onChange={(e) => onChange({ notifySound: e.target.checked })}
               />
-            </div>
-            <div className="row">
-              <label className="k">Shown as</label>
-              <span className={`note${identity && !identity.ok ? ' warn' : ''}`}>
-                {identity
-                  ? identity.ok
-                    ? 'SteamRadar — Windows knows the app by its Start Menu shortcut'
-                    : `Electron — ${identity.reason}`
-                  : '…'}
-              </span>
             </div>
           </div>
 
@@ -388,9 +379,9 @@ export default function SettingsView({ config, onChange, onWhatsNew }: Props): R
           <div className="card">
             <h2>Updates</h2>
             <p className="hint">
-              SteamRadar updates itself: it downloads the installer, checks it against the checksum
-              GitHub publishes, asks Windows for permission, installs it for everyone on this PC and
-              starts again. The portable build is offered the installer once and keeps its data.
+              SteamRadar updates itself: it downloads a new version on its own, checks it against the
+              checksum GitHub publishes, and waits for you. Installing asks Windows for permission and
+              keeps your data.
             </p>
             <div className="row">
               <label className="k">Check every</label>
@@ -402,19 +393,24 @@ export default function SettingsView({ config, onChange, onWhatsNew }: Props): R
                 value={config.updateCheckMin}
                 onChange={(e) => onChange({ updateCheckMin: Number(e.target.value) })}
               />
-              <span className="note">minutes — 0 turns the periodic check off</span>
+              <span className="note">minutes, 0 turns the periodic check off</span>
             </div>
             <div className="row">
               <button onClick={checkUpdate} disabled={checking}>
                 {checking ? 'Checking…' : 'Check for updates'}
               </button>
               <button onClick={onWhatsNew}>What’s new</button>
+              {waiting?.ready && (
+                <button className="primary" onClick={() => void window.api.update.install()}>
+                  Install version {waiting.version}
+                </button>
+              )}
               <span className="note" title={update?.error}>
                 {update
                   ? update.available
-                    ? `Version ${update.latestVersion} is available`
+                    ? `Version ${update.latestVersion} is ${waiting?.ready ? 'ready to install' : 'available'}`
                     : update.error
-                      ? "Couldn't check for updates — no connection or GitHub is busy. Try again later."
+                      ? "Couldn’t check for updates: no connection or GitHub is busy. Try again later."
                       : `You are on the latest version (${update.currentVersion})`
                   : ''}
               </span>
@@ -501,11 +497,7 @@ export default function SettingsView({ config, onChange, onWhatsNew }: Props): R
               </button>
               <button
                 className="danger"
-                onClick={() => {
-                  if (confirm('Delete every recorded price history? This cannot be undone.')) {
-                    void window.api.history.clear()
-                  }
-                }}
+                onClick={() => setAsking(true)}
               >
                 Clear price history
               </button>
@@ -513,6 +505,15 @@ export default function SettingsView({ config, onChange, onWhatsNew }: Props): R
           </div>
         </div>
       </div>
+      {asking && (
+        <ConfirmDialog
+          title="Clear price history?"
+          body="Every recorded price history is deleted. This cannot be undone."
+          confirmLabel="Delete history"
+          onConfirm={() => void window.api.history.clear()}
+          onClose={() => setAsking(false)}
+        />
+      )}
     </>
   )
 }

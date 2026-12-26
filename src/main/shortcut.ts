@@ -47,20 +47,12 @@ export interface IdentityStatus {
   reason: string
 }
 
-let cached: IdentityStatus = { ok: false, reason: 'not checked yet' }
-
-/** Starea de la ultima verificare, pentru ecranul de setari. */
-export function notificationIdentity(): IdentityStatus {
-  return cached
-}
-
 /**
  * Se asigura ca notificarile apar sub numele aplicatiei. Intoarce ce s-a
  * intamplat, ca sa pot spune omului in Settings de ce vede sau nu numele.
  */
 export function ensureNotificationIdentity(): IdentityStatus {
-  cached = computeIdentity()
-  return cached
+  return computeIdentity()
 }
 
 function computeIdentity(): IdentityStatus {

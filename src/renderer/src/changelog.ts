@@ -11,6 +11,16 @@ export interface ChangelogEntry {
 // every version bump; a new x.y.0 also gets a title for its banner. test/changelog.test.ts checks it.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.5',
+    date: '2026-12-24',
+    changes: [
+      'Updates no longer pop up over your work. A new version downloads on its own and waits at the bottom of the sidebar: Install and restart, or Later. Install version stays in the tray until you use it.',
+      'Deal alerts have SteamRadar’s own look now, instead of the Windows ones. You can drag them by their title, and they wait while a game fills the screen.',
+      'Clearing the price history asks you in SteamRadar’s own window.',
+      'Every file SteamRadar installs is digitally signed now, not only the app and its installer.'
+    ]
+  },
+  {
     version: '0.9.4',
     date: '2026-12-23',
     changes: [

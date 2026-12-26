@@ -10,7 +10,7 @@ import type {
   StatsSummary,
   Tier,
   UpdateInfo,
-  UpdateProgress,
+  UpdateState,
   WatchItem
 } from '../shared/types'
 
@@ -77,20 +77,14 @@ const api = {
 
   update: {
     check: (): Promise<UpdateInfo> => ipcRenderer.invoke('update:check'),
-    download: (info: UpdateInfo): Promise<{ ok: boolean; error?: string }> =>
-      ipcRenderer.invoke('update:download', info),
-    identity: (): Promise<{ ok: boolean; reason: string }> =>
-      ipcRenderer.invoke('update:identity'),
-    /** Notificarea de la pornire, cand exista o versiune mai noua. */
-    onAvailable: (cb: (info: UpdateInfo) => void): (() => void) => {
-      const listener = (_e: unknown, info: UpdateInfo): void => cb(info)
-      ipcRenderer.on('update:available', listener)
-      return () => ipcRenderer.removeListener('update:available', listener)
-    },
-    onProgress: (cb: (p: UpdateProgress) => void): (() => void) => {
-      const listener = (_e: unknown, p: UpdateProgress): void => cb(p)
-      ipcRenderer.on('update:progress', listener)
-      return () => ipcRenderer.removeListener('update:progress', listener)
+    state: (): Promise<UpdateState> => ipcRenderer.invoke('update:state'),
+    install: (): Promise<string | null> => ipcRenderer.invoke('update:install'),
+    later: (): Promise<void> => ipcRenderer.invoke('update:later'),
+    /** Starea barei de actualizare, la fiecare schimbare. */
+    onChanged: (cb: (state: UpdateState) => void): (() => void) => {
+      const listener = (_e: unknown, state: UpdateState): void => cb(state)
+      ipcRenderer.on('update:changed', listener)
+      return () => ipcRenderer.removeListener('update:changed', listener)
     }
   },
 

@@ -207,11 +207,20 @@ export interface UpdateInfo {
   error?: string
 }
 
-export interface UpdateProgress {
-  phase: 'downloading' | 'verifying' | 'restarting' | 'error'
-  receivedBytes?: number
-  totalBytes?: number
-  message?: string
+/** What the sidebar's update bar shows. */
+export interface UpdateState {
+  /** The newer version found, if any. */
+  version?: string
+  /** Its first line of release notes. */
+  notes: string
+  /** Downloaded and verified. */
+  ready: boolean
+  /** "Later" was said to this version: the bar folds into one button. */
+  later: boolean
+  /** Percent of a download asked for by hand. */
+  percent?: number
+  /** Why an install did not happen. */
+  problem?: string
 }
 
 export interface StoreStats {

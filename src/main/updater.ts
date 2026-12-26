@@ -1,9 +1,10 @@
 import { app } from 'electron'
 import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
-import type { UpdateInfo, UpdateProgress } from '../shared/types'
+import type { UpdateInfo, UpdateState } from '../shared/types'
 import { checksumOk } from './checksum'
 import { dataRoot } from './config'
 
@@ -11,8 +12,10 @@ import { dataRoot } from './config'
  * Auto-actualizare prin instalator, dupa tiparul din File Labs (verificarea
  * SHA-256):
  *
- *  - descarc `SteamRadar-<ver>-setup.exe` in %TEMP%, ii verific marimea si
- *    SHA-256-ul publicat de GitHub.
+ *  - cum gaseste o versiune noua, descarc singur `SteamRadar-<ver>-setup.exe` in
+ *    %TEMP%\ProtagonistLabs\SteamRadar, ca `.part` pana cand marimea si SHA-256-ul
+ *    publicat de GitHub se potrivesc; le verific iar chiar inainte sa-l rulez.
+ *    Instalarea porneste doar cand omul apasa.
  *  - de la 0.9.0 instalatorul e per-masina (Program Files\ProtagonistLabs\SteamRadar)
  *    si cere drepturi de administrator. Pornit cu CreateProcess (spawn, sau `call`
  *    dintr-un .cmd) da eroarea 740, deci il pornesc prin ShellExecute
@@ -70,11 +73,19 @@ async function fetchWithTimeout(url: string, timeoutMs: number): Promise<Respons
   }
 }
 
+/** Primul rand al notelor de release, pentru bara de actualizare. */
+function firstLine(body: string | undefined): string {
+  const lines = (body ?? '').split('\n').filter((l) => !l.startsWith('#'))
+  const line = lines.map((l) => l.replace(/^[-*\s]+/, '').replace(/\*\*/g, '').trim()).find(Boolean) ?? ''
+  return line.length > 160 ? `${line.slice(0, 157).trimEnd()}...` : line
+}
+
 /**
  * Versiunea gasita de ultima verificare din acest proces. Descarcarea foloseste
  * doar adresa si digest-ul de aici, nu ce trimite renderer-ul.
  */
-let offered: { version: string; url: string; size?: number; digest: string } | null = null
+let offered: Release | null = null
+let offeredNotes = ''
 
 export async function checkForUpdate(): Promise<UpdateInfo> {
   const currentVersion = app.getVersion()
@@ -104,6 +115,7 @@ export async function checkForUpdate(): Promise<UpdateInfo> {
       return { available: false, currentVersion, latestVersion, error: 'release has no checksum' }
     }
     offered = { version: latestVersion, url: asset.browser_download_url, size: asset.size, digest: asset.digest }
+    offeredNotes = firstLine(release.body)
 
     return {
       available: true,
@@ -164,78 +176,170 @@ function startInstaller(installer: string, silent: boolean): Promise<boolean> {
   })
 }
 
-/**
- * Descarca instalatorul, il verifica si il preda scriptului, apoi inchide
- * aplicatia. Nu sterge nimic: instalatorul inlocuieste fisierele pe loc.
- */
-export async function downloadAndRestart(
-  info: UpdateInfo,
-  onProgress: (p: UpdateProgress) => void
-): Promise<{ ok: boolean; error?: string }> {
-  if (!app.isPackaged) return { ok: false, error: 'auto-update only works from a built app' }
-  // doar versiunea pe care a gasit-o chiar procesul asta; banner-ul spune doar care
-  const release = offered
-  if (!release || release.version !== info.latestVersion) {
-    return { ok: false, error: 'Check for updates again, then update.' }
+/* ---------------------------------------- descarcare, apoi instalare la cerere */
+
+interface Release {
+  version: string
+  url: string
+  size?: number
+  digest: string
+}
+
+const NOT_DOWNLOADED = "The update couldn't be downloaded. Try again later."
+
+/** Setup-ul verificat, care asteapta apasarea pe Install. */
+let ready: Release | null = null
+let fetching: { release: Release; done: Promise<boolean> } | null = null
+let laterVersion = ''
+let problem = ''
+/** O descarcare ceruta de om isi arata procentul; cea automata tace. */
+let manual = false
+let percent: number | undefined
+let listener: (state: UpdateState) => void = () => undefined
+
+export function onUpdateChange(cb: (state: UpdateState) => void): void {
+  listener = cb
+}
+
+export function updateState(): UpdateState {
+  const release = ready ?? offered
+  return {
+    version: release?.version,
+    notes: offeredNotes,
+    ready: ready !== null,
+    later: ready !== null && ready.version === laterVersion,
+    percent: manual ? percent : undefined,
+    problem: problem || undefined
   }
+}
 
-  const target = path.join(app.getPath('temp'), `SteamRadar Setup ${release.version}.exe`)
-  const temp = `${target}.partial`
+const publish = (): void => listener(updateState())
 
+export function later(): void {
+  laterVersion = ready?.version ?? ''
+  problem = ''
+  publish()
+}
+
+/** Nu in %APPDATA%: folderul ala il copiaza Backup Labs. */
+const updateDir = (): string => path.join(app.getPath('temp'), 'ProtagonistLabs', 'SteamRadar')
+const setupPath = (version: string): string => path.join(updateDir(), `SteamRadar-${version}-setup.exe`)
+
+/** Marimea si SHA-256-ul publicate, citite din fisierul de pe disc. */
+async function intact(release: Release): Promise<boolean> {
+  const data = await fs.readFile(setupPath(release.version)).catch(() => null)
+  return data !== null && (!release.size || data.length === release.size) && checksumOk(data, release.digest)
+}
+
+async function download(release: Release): Promise<boolean> {
+  const target = setupPath(release.version)
+  const part = `${target}.part`
+  if (await intact(release)) return true
   try {
-    onProgress({ phase: 'downloading', receivedBytes: 0, totalBytes: release.size })
-
+    await fs.mkdir(updateDir(), { recursive: true })
+    // setup-urile altor versiuni, si cel stricat al acesteia, pleaca
+    for (const name of await fs.readdir(updateDir())) {
+      await fs.rm(path.join(updateDir(), name), { force: true }).catch(() => undefined)
+    }
     const res = await fetchWithTimeout(release.url, 300_000)
     if (!res.ok || !res.body) throw new Error(`download returned ${res.status}`)
 
     const total = Number(res.headers.get('content-length')) || release.size
     const reader = res.body.getReader()
-    const chunks: Uint8Array[] = []
+    const hash = createHash('sha256')
+    const file = await fs.open(part, 'w')
     let received = 0
-
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) break
-      if (!value) continue
-      chunks.push(value)
-      received += value.byteLength
-      onProgress({ phase: 'downloading', receivedBytes: received, totalBytes: total })
+    try {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) break
+        await file.write(value)
+        hash.update(value)
+        received += value.byteLength
+        const now = total ? Math.round((received / total) * 100) : undefined
+        if (now !== percent) {
+          percent = now
+          if (manual) publish()
+        }
+      }
+    } finally {
+      await file.close()
     }
-
-    onProgress({ phase: 'verifying', message: 'Checking the file...' })
 
     // marimea prinde descarcarile trunchiate, SHA-256 restul: fisierul asta e pe
     // cale sa fie rulat ca instalator
     if (release.size && received !== release.size) {
       throw new Error(`incomplete file: ${received} of ${release.size} bytes`)
     }
-    const buffer = Buffer.concat(chunks, received)
-    if (!checksumOk(buffer, release.digest)) {
+    if (`sha256:${hash.digest('hex')}` !== release.digest.toLowerCase()) {
       throw new Error("the download doesn't match the checksum GitHub published for it")
     }
 
-    // intai cu alt nume: un instalator pe jumatate scris n-are voie sa existe sub numele final
-    await fs.writeFile(temp, buffer)
-    await fs.rename(temp, target)
-
-    const portable = portableDir() !== null
-    if (portable) await migratePortableData()
-
-    onProgress({ phase: 'restarting', message: 'Starting the installer — Windows asks for permission...' })
-    if (!(await startInstaller(target, !portable))) {
-      const error = 'Update not installed: Windows did not get permission to install it.'
-      onProgress({ phase: 'error', message: error })
-      return { ok: false, error }
-    }
-
-    setTimeout(() => app.quit(), 800)
-    return { ok: true }
+    await fs.rename(part, target)
+    return true
   } catch (err) {
-    await fs.unlink(temp).catch(() => undefined)
-    const message = err instanceof Error ? err.message : String(err)
-    onProgress({ phase: 'error', message })
-    return { ok: false, error: message }
+    console.error('[update]', err instanceof Error ? err.message : err)
+    await fs.rm(part, { force: true }).catch(() => undefined)
+    return false
   }
+}
+
+/**
+ * Descarca versiunea gasita de ultima verificare (o singura descarcare odata; o
+ * verificare si un clic care se suprapun o primesc pe aceeasi). `byHand` arata
+ * progresul si spune ce n-a mers; descarcarea automata tace si reincearca data viitoare.
+ */
+export async function fetchUpdate(byHand = false): Promise<boolean> {
+  const release = offered
+  if (!release || !app.isPackaged) return false
+  manual ||= byHand
+  if (!fetching) {
+    percent = 0
+    fetching = { release, done: download(release) }
+  }
+  const job = fetching
+  if (manual) publish()
+  const ok = await job.done
+  if (fetching !== job) return ok
+  fetching = null
+  const asked = manual
+  manual = false
+  if (ok) ready = job.release
+  else if (ready?.version === job.release.version) ready = null
+  // doar descarcarea ceruta de om spune ca n-a mers
+  if (ok && problem === NOT_DOWNLOADED) problem = ''
+  else if (!ok && asked) problem = NOT_DOWNLOADED
+  publish()
+  return ok
+}
+
+/**
+ * Verifica iar fisierul si il porneste, apoi inchide aplicatia. Nu sterge nimic
+ * din ea: instalatorul inlocuieste fisierele pe loc. Intoarce ce n-a mers.
+ */
+export async function installUpdate(): Promise<string | null> {
+  const release = ready
+  if (!release) return null
+  problem = ''
+  // inca o data chiar inainte de rulare: a putut sta zile intr-un folder in care scriu si altii
+  if (!(await intact(release))) {
+    await fs.rm(setupPath(release.version), { force: true }).catch(() => undefined)
+    ready = null
+    problem = 'The downloaded file had changed, so SteamRadar did not run it.'
+    publish()
+    void fetchUpdate()
+    return problem
+  }
+  const portable = portableDir() !== null
+  if (portable) await migratePortableData()
+  publish()
+  if (!(await startInstaller(setupPath(release.version), !portable))) {
+    problem = 'Windows did not get permission to install it. SteamRadar keeps running.'
+    publish()
+    return problem
+  }
+  setTimeout(() => app.quit(), 800)
+  return null
 }
 
 /**
@@ -272,16 +376,10 @@ export function cleanupOldExecutables(): void {
 /* ------------------------------------------------------ verificare periodica */
 
 let updateTimer: NodeJS.Timeout | null = null
-let notifier: ((info: UpdateInfo) => void) | null = null
 
-export function onUpdateAvailable(cb: (info: UpdateInfo) => void): void {
-  notifier = cb
-}
-
-/** Verifica si anunta doar cand chiar exista o versiune mai noua. */
+/** Verifica si, cand exista o versiune mai noua, o descarca fara sa intrebe. */
 export async function announceUpdate(): Promise<void> {
-  const info = await checkForUpdate()
-  if (info.available) notifier?.(info)
+  if ((await checkForUpdate()).available) await fetchUpdate()
 }
 
 /**

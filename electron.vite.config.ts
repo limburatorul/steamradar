@@ -26,7 +26,7 @@ export default defineConfig({
     },
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/renderer/index.html') }
+        input: { index: resolve(__dirname, 'src/renderer/index.html'), notice: resolve(__dirname, 'src/renderer/notice.html') }
       }
     },
     plugins: [react()]

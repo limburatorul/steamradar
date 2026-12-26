@@ -1,80 +1,57 @@
 import { useEffect, useState } from 'react'
-import type { UpdateInfo, UpdateProgress } from '@shared/types'
+import type { UpdateState } from '@shared/types'
+
+export function useUpdate(): UpdateState | null {
+  const [state, setState] = useState<UpdateState | null>(null)
+  useEffect(() => {
+    void window.api.update.state().then(setState)
+    return window.api.update.onChanged(setState)
+  }, [])
+  return state
+}
 
 /**
- * Bannerul de actualizare. Apare doar cand chiar exista o versiune mai noua -
- * verificarea de la pornire e tacuta altfel, ca sa nu deranjeze la fiecare
- * deschidere.
+ * Bara de actualizare, jos in lateral. Apare doar cand o versiune noua e deja
+ * descarcata si verificata (sau omul a cerut-o si se descarca); "Later" o
+ * strange intr-un singur buton, care ramane pana se instaleaza.
  */
 export default function UpdateBanner(): React.JSX.Element | null {
-  const [info, setInfo] = useState<UpdateInfo | null>(null)
-  const [progress, setProgress] = useState<UpdateProgress | null>(null)
-  const [dismissed, setDismissed] = useState(false)
+  const state = useUpdate()
+  if (!state || (!state.ready && !state.problem && state.percent === undefined)) return null
+  const install = (): void => void window.api.update.install()
 
-  useEffect(() => window.api.update.onAvailable(setInfo), [])
-  useEffect(() => window.api.update.onProgress(setProgress), [])
-
-  if (!info?.available || dismissed) return null
-
-  const busy = progress !== null && progress.phase !== 'error'
-  const percent =
-    progress?.phase === 'downloading' && progress.totalBytes
-      ? Math.round(((progress.receivedBytes ?? 0) / progress.totalBytes) * 100)
-      : null
-
-  return (
-    <div className="update-banner">
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontWeight: 600 }}>
-          Version {info.latestVersion} is available{' '}
-          <span style={{ color: 'var(--text-faint)', fontWeight: 400 }}>
-            (you have {info.currentVersion})
-          </span>
-        </div>
-        {progress?.phase === 'downloading' && (
-          <div style={{ fontSize: 12, color: 'var(--text-dim)' }}>
-            Downloading… {percent !== null ? `${percent}%` : ''}
-          </div>
-        )}
-        {progress?.phase === 'verifying' && (
-          <div style={{ fontSize: 12, color: 'var(--text-dim)' }}>{progress.message}</div>
-        )}
-        {progress?.phase === 'restarting' && (
-          <div style={{ fontSize: 12, color: 'var(--good)' }}>{progress.message}</div>
-        )}
-        {progress?.phase === 'error' && (
-          <div style={{ fontSize: 12, color: 'var(--bad)' }}>{progress.message}</div>
-        )}
+  if (state.ready && state.later && !state.problem) {
+    return (
+      <div className="update-bar folded" role="status">
+        <button onClick={install}>Install version {state.version}</button>
       </div>
+    )
+  }
 
-      {info.notes && !busy && (
-        <button
-          className="ghost"
-          onClick={() =>
-            void window.api.openExternal(
-              `https://github.com/limburatorul/steamradar/releases/tag/v${info.latestVersion}`
-            )
-          }
-        >
-          What changed
-        </button>
+  const note = state.problem ?? (state.ready ? state.notes : '')
+  return (
+    <div className="update-bar" role="status">
+      <div className="update-title">
+        {state.problem
+          ? 'Update not installed'
+          : state.ready
+            ? `Version ${state.version} is ready`
+            : `Downloading version ${state.version}… ${state.percent}%`}
+      </div>
+      {note && (
+        <div className={state.problem ? 'update-note whole' : 'update-note'} title={note}>
+          {note}
+        </div>
       )}
-
-      <button
-        className="primary"
-        disabled={busy}
-        onClick={() => {
-          setProgress({ phase: 'downloading', receivedBytes: 0, totalBytes: info.sizeBytes })
-          void window.api.update.download(info)
-        }}
-      >
-        {busy ? 'Installing…' : 'Update and restart'}
-      </button>
-
-      {!busy && (
-        <button className="ghost" onClick={() => setDismissed(true)} title="Later">
-          ✕
-        </button>
+      {state.ready && (
+        <div className="update-actions">
+          <button className="primary" onClick={install}>
+            Install and restart
+          </button>
+          <button className="ghost" onClick={() => void window.api.update.later()}>
+            Later
+          </button>
+        </div>
       )}
     </div>
   )
