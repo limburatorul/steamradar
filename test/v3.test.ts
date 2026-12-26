@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { moveDataFolder } from '../src/main/datafolder.ts'
+import { noteHidden, startsHidden } from '../src/main/startHidden.ts'
 import { CHANGELOG } from '../src/renderer/src/changelog.ts'
 
 test("What's new: newest first, real dates, this version has its notes", () => {
@@ -17,6 +18,32 @@ test("What's new: newest first, real dates, this version has its notes", () => {
   })
   const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
   assert.equal(CHANGELOG[0].version, pkg.version)
+})
+
+test('an update keeps the app as it was: with its window, or only in the tray', () => {
+  const dir = mkdtempSync(path.join(tmpdir(), 'steamradar-hidden-'))
+  const win = (visible: boolean, minimized: boolean) => ({
+    isDestroyed: () => false,
+    isVisible: () => visible,
+    isMinimized: () => minimized
+  })
+  try {
+    noteHidden(dir, '2.0.0', win(false, false))
+    assert.equal(startsHidden(dir, '2.0.0', []), true, 'hidden before: hidden after')
+    assert.equal(startsHidden(dir, '2.0.0', []), false, 'the marker is gone after one start')
+    noteHidden(dir, '2.0.0', null)
+    assert.equal(startsHidden(dir, '2.0.0', []), true, 'no window at all: hidden after')
+    noteHidden(dir, '2.0.0', win(true, false))
+    assert.equal(startsHidden(dir, '2.0.0', []), false, 'open before: open after')
+    noteHidden(dir, '2.0.0', win(false, true))
+    assert.equal(startsHidden(dir, '2.0.0', []), false, 'minimized counts as open')
+    noteHidden(dir, '2.0.0', null)
+    assert.equal(startsHidden(dir, '1.0.0', []), false, 'a setup that did not take hides nothing')
+    assert.equal(startsHidden(dir, '2.0.0', []), false, 'and leaves no marker behind')
+    assert.equal(startsHidden(dir, '2.0.0', ['--hidden']), true)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('data folder: moved whole, once, never mixed', () => {

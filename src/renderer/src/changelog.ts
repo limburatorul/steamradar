@@ -11,6 +11,13 @@ export interface ChangelogEntry {
 // every version bump; a new x.y.0 also gets a title for its banner. test/changelog.test.ts checks it.
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.9.6',
+    date: '2026-12-26',
+    changes: [
+      'After an update, SteamRadar comes back the way it was: with its window if it was open, or only next to the clock if it was not.'
+    ]
+  },
+  {
     version: '0.9.5',
     date: '2026-12-24',
     changes: [

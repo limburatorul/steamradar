@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import type { UpdateInfo, UpdateState } from '../shared/types'
 import { checksumOk } from './checksum'
 import { dataRoot } from './config'
+import { noteHidden } from './startHidden'
 
 /**
  * Auto-actualizare prin instalator, dupa tiparul din File Labs (verificarea
@@ -197,6 +198,12 @@ let manual = false
 let percent: number | undefined
 let listener: (state: UpdateState) => void = () => undefined
 
+let mainWindow: () => Electron.BrowserWindow | null = () => null
+
+export function watchWindow(fn: () => Electron.BrowserWindow | null): void {
+  mainWindow = fn
+}
+
 export function onUpdateChange(cb: (state: UpdateState) => void): void {
   listener = cb
 }
@@ -338,6 +345,7 @@ export async function installUpdate(): Promise<string | null> {
     publish()
     return problem
   }
+  noteHidden(app.getPath('userData'), release.version, mainWindow())
   setTimeout(() => app.quit(), 800)
   return null
 }

@@ -3,6 +3,13 @@
 Formatul urmează [Keep a Changelog](https://keepachangelog.com/ro/1.1.0/),
 versionarea e [SemVer](https://semver.org/lang/ro/).
 
+## [0.9.6] — 2026-12-26
+
+### Schimbat
+
+- **După o actualizare, SteamRadar revine cum era:** cu fereastra dacă era deschisă, sau doar lângă ceas dacă nu era.
+- `--hidden` pornește aplicația doar în tray și fără „Start minimized”, iar primul clic pe iconiță deschide acum fereastra după o astfel de pornire.
+
 ## [0.9.5] — 2026-12-24
 
 ### Schimbat

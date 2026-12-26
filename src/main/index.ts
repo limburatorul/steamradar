@@ -20,8 +20,10 @@ import {
   onUpdateChange,
   scheduleUpdateChecks,
   stopUpdateChecks,
-  updateState
+  updateState,
+  watchWindow
 } from './updater'
+import { startsHidden } from './startHidden'
 
 let mainWindow: BrowserWindow | null = null
 
@@ -36,6 +38,9 @@ app.setPath(
 // o singura instanta: doua procese ar bate amandoua in Steam si ar dubla toast-urile
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) app.quit()
+
+// --hidden, or the restart after an update that found no window open: the tray only.
+const hidden = gotLock && startsHidden(app.getPath('userData'), app.getVersion(), process.argv)
 
 function showWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) {
@@ -67,9 +72,7 @@ function createWindow(): void {
     }
   })
 
-  mainWindow.on('ready-to-show', () => {
-    if (!process.argv.includes('--hidden')) mainWindow?.show()
-  })
+  mainWindow.on('ready-to-show', () => mainWindow?.show())
 
   // inchiderea ferestrei doar o ascunde: altfel s-ar opri si supravegherea,
   // adica exact lucrul pentru care exista aplicatia
@@ -96,7 +99,9 @@ function createWindow(): void {
   }
 }
 
-app.on('second-instance', showWindow)
+app.on('second-instance', (_e, argv) => {
+  if (!argv.includes('--hidden')) showWindow()
+})
 
 /*
  * What's new: o data dupa o actualizare. Versiunea vazuta sta in `last-seen-version`; lipsa ei, cu
@@ -166,7 +171,8 @@ app.whenReady().then(async () => {
   createTray(showWindow, openWhatsNew)
   onStatus(() => void refreshTray(showWindow, openWhatsNew))
 
-  if (!process.argv.includes('--hidden') || !cfg.startMinimized) createWindow()
+  watchWindow(() => mainWindow)
+  if (!hidden) createWindow()
 
   // cartea din folderul comun Protagonist Labs, la fiecare pornire (vezi ecosystem.ts)
   writeCard()
